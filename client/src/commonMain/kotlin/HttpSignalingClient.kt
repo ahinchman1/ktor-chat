@@ -1,6 +1,7 @@
 package io.ktor.chat.client
 
 import io.ktor.chat.*
+import io.ktor.chat.client.telemetry.TelemetryWebSocketSession
 import io.ktor.client.*
 import io.ktor.client.plugins.websocket.*
 import io.ktor.client.request.*
@@ -39,10 +40,15 @@ class HttpSignalingClient(
     }
 
     private suspend fun connectOnce(scope: CoroutineScope, token: String) {
+        val block: suspend DefaultClientWebSocketSession.() -> Unit = {
+            val telemetrySession = TelemetryWebSocketSession(this)
+            telemetrySession.onConnect(scope)
+        }
+
         if (enableSecureConnection) {
-            http().wss(path = "call", request = { withAuth(token) }) { onConnect(scope) }
+            http().wss(path = "call", request = { withAuth(token) }, block = block)
         } else {
-            http().ws("call", request = { withAuth(token) }) { onConnect(scope) }
+            http().ws(path = "call", request = { withAuth(token) }, block = block)
         }
     }
 
@@ -50,14 +56,14 @@ class HttpSignalingClient(
         parameter(HttpHeaders.Authorization, "Bearer $token")
     }
 
-    private suspend fun DefaultClientWebSocketSession.onConnect(scope: CoroutineScope) {
+    private suspend fun TelemetryWebSocketSession.onConnect(scope: CoroutineScope) {
         val sendJob = scope.launch {
-            _outgoingCommands.collect { sendSerialized(it) }
+            _outgoingCommands.collect { sendCommand(it) }
         }
         println("Listening for commands on WebSocket")
         runCatching {
             while (true) {
-                val command = receiveDeserialized<SignalingCommand>()
+                val command = receiveCommand()
                 println("Received command: $command")
                 _signalingCommandFlow.emit(command)
             }

@@ -2,10 +2,9 @@ package io.ktor.chat
 
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
-import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
+import io.ktor.server.metrics.micrometer.MicrometerMetrics
 import io.ktor.server.plugins.*
-import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.statuspages.*
 import io.ktor.server.request.*
@@ -16,14 +15,14 @@ import io.ktor.server.sse.*
 import io.ktor.server.websocket.WebSockets
 import io.ktor.util.*
 import io.ktor.utils.io.ExperimentalKtorApi
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.modules.SerializersModule
+import io.micrometer.core.instrument.binder.jvm.JvmGcMetrics
+import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
+import io.micrometer.core.instrument.binder.system.ProcessorMetrics
+import io.micrometer.prometheusmetrics.PrometheusConfig
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import java.util.concurrent.atomic.AtomicInteger
+
+val appMicrometerRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
 
 fun Application.rest() {
     install(CORS) {
@@ -67,7 +66,28 @@ fun Application.rest() {
     install(WebSockets) {
         contentConverter = KotlinxWebsocketSerializationConverter(signalingCommandsFormat)
     }
+
+    install(MicrometerMetrics) {
+        registry = appMicrometerRegistry
+        meterBinders = listOf(
+            JvmMemoryMetrics(),
+            JvmGcMetrics(),
+            ProcessorMetrics()
+        )
+    }
+
+    routing {
+        get("/metrics") {
+            call.respond(appMicrometerRegistry.scrape())
+        }
+    }
 }
+
+val activeConnections = appMicrometerRegistry.gauge(
+    "chat.connections.active",
+    AtomicInteger(0)
+)
+val messageCounter = appMicrometerRegistry.counter("chat.messages.received")
 
 @OptIn(ExperimentalKtorApi::class)
 inline fun <reified E : Identifiable<ULong>> Route.restGet(

@@ -1,5 +1,6 @@
 package io.ktor.chat
 
+import io.ktor.chat.trace.TraceEnvelope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
@@ -10,7 +11,10 @@ import kotlinx.serialization.modules.polymorphic
  * All commands must specify which room they apply to.
  */
 @Serializable
-sealed interface SignalingCommand
+sealed interface SignalingCommand {
+    val trace: TraceEnvelope?
+}
+
 
 sealed interface RoomCommand : SignalingCommand {
     val roomId: ULong
@@ -33,7 +37,10 @@ sealed interface DirectedCommand : RoomCommand {
  * Purpose: Informs the UI that the user is joining a room with an active call.
  */
 @Serializable
-class OngoingCall(override val roomId: ULong) : RoomCommand
+data class OngoingCall(
+    override val roomId: ULong,
+    override val trace: TraceEnvelope? = null,
+) : RoomCommand
 
 /**
  * Request to join or initiate a video call in a room.
@@ -49,7 +56,11 @@ class OngoingCall(override val roomId: ULong) : RoomCommand
  * This is the first step in establishing a WebRTC connection.
  */
 @Serializable
-class JoinCall(override val roomId: ULong, val sender: User) : RoomCommand
+data class JoinCall(
+    override val roomId: ULong,
+    val sender: User,
+    override val trace: TraceEnvelope? = null
+) : RoomCommand
 
 /**
  * Contains the SDP (Session Description Protocol) offer for establishing a WebRTC connection.
@@ -63,11 +74,12 @@ class JoinCall(override val roomId: ULong, val sender: User) : RoomCommand
  * necessary for establishing the peer-to-peer connection.
  */
 @Serializable
-class PickUpCall(
+data class PickUpCall(
     override val roomId: ULong,
     override val sender: User,
     override val recipientId: ULong,
-    val sdpOffer: String
+    val sdpOffer: String,
+    override val trace: TraceEnvelope? = null,
 ) : DirectedCommand
 
 /**
@@ -82,11 +94,12 @@ class PickUpCall(
  * for the media session and can proceed to establish a connection.
  */
 @Serializable
-class SdpAnswer(
+data class SdpAnswer(
     override val roomId: ULong,
     override val sender: User,
     override val recipientId: ULong,
-    val sdpAnswer: String
+    val sdpAnswer: String,
+    override val trace: TraceEnvelope? = null,
 ) : DirectedCommand
 
 /**
@@ -105,11 +118,12 @@ class SdpAnswer(
  * Multiple candidates are typically exchanged until an optimal connection is established.
  */
 @Serializable
-class IceExchange(
+data class IceExchange(
     override val roomId: ULong,
     override val sender: User,
     override val recipientId: ULong,
-    val candidate: String
+    val candidate: String,
+    override val trace: TraceEnvelope? = null,
 ) : DirectedCommand
 
 /**
@@ -126,9 +140,10 @@ class IceExchange(
  * remove the user's video/audio streams from the UI, and update the participant count.
  */
 @Serializable
-class LeaveCall(
+data class LeaveCall(
     override val roomId: ULong,
-    val sender: User
+    val sender: User,
+    override val trace: TraceEnvelope? = null,
 ) : RoomCommand
 
 /**
@@ -140,7 +155,7 @@ class LeaveCall(
  * and send appropriate notifications for any active calls.
  */
 @Serializable
-class Reconnect : SignalingCommand
+data class Reconnect(override val trace: TraceEnvelope? = null) : SignalingCommand
 
 /**
  * Custom JSON configuration for serializing and deserializing WebRTC signaling commands.

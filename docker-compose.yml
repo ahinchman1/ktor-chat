@@ -1,10 +1,7 @@
-version: '3.9'
-
 services:
   db:
     image: postgres
     restart: always
-    # set shared memory limit when using docker-compose
     shm_size: 128mb
     ports:
       - "5440:5432"
@@ -17,11 +14,26 @@ services:
     restart: always
     ports:
       - "8085:8080"
-  chat:
-    image: ktor-docker-image:ktor-chat-rest
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: always
     ports:
-      - "8080:8080"
-  admin:
-    image: ktor-docker-image:ktor-chat-admin
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: always
     ports:
-      - "8081:8081"
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - prometheus

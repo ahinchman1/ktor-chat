@@ -18,6 +18,8 @@ dependencies {
     implementation(ktorLibs.server.swagger)
     implementation(ktorLibs.server.openapi)
     implementation(libs.postgresql)
+    implementation(libs.ktor.server.metrics.micrometer)
+    implementation(libs.micrometer.registry.prometheus)
 
     testImplementation(ktorLibs.server.testHost)
     testImplementation(ktorLibs.client.contentNegotiation)
