@@ -1,6 +1,6 @@
 package io.ktor.chat
 
-import io.ktor.chat.trace.TraceEnvelope
+import io.ktor.chat.telemetry.TraceEnvelope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule

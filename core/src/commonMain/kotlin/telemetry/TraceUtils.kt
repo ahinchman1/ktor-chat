@@ -1,4 +1,4 @@
-package io.ktor.chat.trace
+package io.ktor.chat.telemetry
 
 import io.ktor.chat.IceExchange
 import io.ktor.chat.JoinCall
