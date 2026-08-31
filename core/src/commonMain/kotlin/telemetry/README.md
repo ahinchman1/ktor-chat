@@ -85,4 +85,14 @@ Some notes about the setup:
 
 ![Grafana Dashboard](../../../../../docs/telemetry/grafana_dashboard.png)
 
+### Challenge number 3
+
+TODO have users check out to another branch with broken 
+
+### Cleanup
+
+- docker ps
+- kill all processes
+- run `docker compose down` to remove containers
+
 
