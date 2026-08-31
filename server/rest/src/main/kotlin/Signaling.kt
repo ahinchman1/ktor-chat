@@ -140,10 +140,10 @@ fun Application.signaling() {
     routing {
         authenticate {
             webSocket("call") {
+                activeConnections.incrementAndGet()
                 environment.log.info("SSE subscribe ${call.request.path()}")
                 val user = call.principal<ChatPrincipal>()?.user ?: throw BadRequestException("Bad token")
 
-                // Listen for commands from all user rooms
                 val listenCommandsJob = launch {
                     manager.signalingCommands
                         .filter { it.recipientId == user.id }
@@ -155,22 +155,29 @@ fun Application.signaling() {
 
                 val startJob = manager.onClientConnected(user)
 
-                runCatching {
-                    while (true) {
-                        val command = receiveDeserialized<SignalingCommand>()
-                        println("Received command: ${signalingCommandsFormat.encodeToString(command)}")
-                        when (command) {
-                            is Reconnect -> manager.onClientConnected(user)
-                            is RoomCommand -> manager.onRoomCommand(user, command)
+                try {
+                    runCatching {
+                        while (true) {
+                            val command = receiveDeserialized<SignalingCommand>()
+                            messageCounter.increment()
+                            println("Received command: ${signalingCommandsFormat.encodeToString(command)}")
+                            command.trace?.traceParent?.let { parent ->
+                                println("[Server Trace] Processing ${command::class.simpleName} from trace: $parent")
+                            }
+                            when (command) {
+                                is Reconnect -> manager.onClientConnected(user)
+                                is RoomCommand -> manager.onRoomCommand(user, command)
+                            }
+                            call.respond(HttpStatusCode.OK)
                         }
-                        call.respond(HttpStatusCode.OK)
-                    }
-                }.onFailure { it.printStackTrace() }
-
-                environment.log.info("Client ${user.name} disconnected")
-                manager.onClientDisconnected(user)
-                startJob.takeIf { it.isActive }?.cancel()
-                listenCommandsJob.cancel()
+                    }.onFailure { it.printStackTrace() }
+                } finally {
+                    environment.log.info("Client ${user.name} disconnected")
+                    manager.onClientDisconnected(user)
+                    startJob.takeIf { it.isActive }?.cancel()
+                    listenCommandsJob.cancel()
+                    activeConnections.decrementAndGet()
+                }
             }
         }
     }
