@@ -95,4 +95,31 @@ TODO have users check out to another branch with broken
 - kill all processes
 - run `docker compose down` to remove containers
 
+### FINAL BOSS Level 05: Live Incident Triage (SEV-01)
 
+An alert has fired in production: under burst traffic, the chat service begins degrading. Endpoints become unresponsive, client send timeouts spike, and user sessions stall—even though overall CPU utilization appears low.
+
+Your objective is not to guess the bug in the code. Your objective is to spin up the observability stack, generate realistic traffic, and use the telemetry to locate the failure domain.
+
+#### Phase 1: Establish the Observability Baseline
+1. Ensure the backing services are healthy: `docker compose up -d`
+2. Start the Ktor backend: `./gradlew :server:rest:run`
+3. Verify Prometheus is scraping metrics: open `http://localhost:8080/metrics`
+4. Open the **Ktor & JVM Service Metrics** dashboard in Grafana (`http://localhost:3000`)
+
+#### Phase 2: Reproduce the Incident
+1. Launch the client: `./gradlew :app:desktop:jvmRun`
+2. Connect to the local server and simulate a burst of active chat traffic (send multiple messages rapidly across rapid conversational turns).
+3. Observe how the client and server react under contention.
+
+#### Phase 3: Diagnostic Forensics
+Inspect your Grafana dashboard and answer these three forensic triage questions:
+* **Latency vs. Throughput:** Which endpoint shows climbing P95/P99 latency on `ktor_http_server_requests_seconds`?
+* **Runtime Thread States:** Look at `jvm_threads_states_threads`. Are threads pinned in `RUNNABLE`, or are worker threads accumulating in `WAITING` or `BLOCKED`?
+* **Resource Leaks:** Is memory (`jvm_memory_used_bytes`) climbing toward an OOM, or is execution stranded behind a bottleneck?
+
+#### Phase 4: Root Cause & Remediation
+1. Use your metrics findings to track down the exact package and class holding the system hostage.
+2. Formulate your hypothesis: *Why does the service hang instead of failing fast?*
+3. Implement the architectural fix.
+4. Re-run your load test and verify on Grafana that latency stabilizes and worker threads return to healthy execution states.

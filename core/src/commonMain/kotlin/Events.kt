@@ -21,7 +21,7 @@ internal class WatchListObservableRepository<E: Identifiable<ID>, ID>(
     private val onFailure: (Exception) -> Unit,
 ): Repository<E, ID> by delegate, ObservableRepository<E, ID> {
 
-    private var observers = listOf<suspend (ChangeType, E) -> Unit>()
+    private val observers = mutableListOf<suspend (ChangeType, E) -> Unit>()
 
     override fun onChange(observer: Observer<E>): Observer<E> {
         observers += observer
