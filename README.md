@@ -55,6 +55,41 @@ with a mock environment, or with a server running.
 To run the android client you should specify the valid server url in the [ChatViewModelProvider.kt](app/common/src@android/ktor/chat/vm/ChatViewModelProvider.kt).
 Remember: The emulator has its own `localhost`. You can check your local ip using `ifconfig | grep "inet "`.
 
+### Running the Server
+
+Start the REST server:
+
+```bash
+./gradlew :server:rest:run
+```
+
+The server listens on `http://0.0.0.0:8080`.
+
+### Recording a Perfetto Trace
+
+This project includes a lightweight tracing utility (`server/common/src/main/kotlin/FTrace.kt`) 
+that writes Chrome Trace Event JSON to `build/perfetto_trace.json` at the project root.
+
+1. Start the server:
+   ```bash
+   ./gradlew :server:rest:run
+   ```
+
+2. In another terminal, send some requests:
+   ```bash
+   curl 'http://localhost:8080/messages?room=1'
+   curl -X POST 'http://localhost:8080/messages' \
+     -H 'Content-Type: application/json' \
+     -d '{"text":"hello","room":1,"author":1}'
+   ```
+
+3. Stop the server with `Ctrl+C`. This finalizes the trace file.
+
+4. Open `build/perfetto_trace.json` in [ui.perfetto.dev](https://ui.perfetto.dev) to view the timeline.
+
+On Linux hosts with tracefs mounted at `/sys/kernel/tracing/trace_marker`, the same plugin writes 
+directly to the kernel ftrace buffer instead of the JSON file.
+
 Here is a list of the commands for running each program:
 
 | application | main source                       | gradle command                  |
